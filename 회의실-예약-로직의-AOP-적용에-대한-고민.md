@@ -171,3 +171,21 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
   락 획득과 해제, 예외 처리처럼 변하지 않는 인프라 로직은 템플릿으로 격리하고, 비즈니스 로직만 콜백으로 주입하는 방식이 관심사의 분리라는 본질에 가장 부합하기 때문입니다.
 
   이는 상속이 아닌 조합을 지향하는 Spring의 철학을 따르며, AOP의 암묵적인 동작 대신 코드 레벨에서 '락 획득 후 트랜잭션 실행'이라는 순서를 명확하게 강제하여 데이터 정합성 문제를 원천적으로 차단하는 가장 안전하고 구조적인 선택이라고 판단해서 선택했습니다.
+
+- **코드:**
+  ```java
+  class DistributedLockExecutor {
+      public <T> T executeWithLock(String lockKey, Supplier<T> operation) {
+          // Lock 획득
+          T result = operation.get();  // 전략 실행
+          // Lock 해제
+          return result;
+      }
+  }
+
+  // 람다로 간단히 전략 주입
+  lockExecutor.executeWithLock(
+      "meeting-room:123",
+      () -> createReservation(...)
+  );
+```
