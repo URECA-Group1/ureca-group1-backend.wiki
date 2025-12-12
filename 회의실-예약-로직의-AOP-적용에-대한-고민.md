@@ -38,7 +38,7 @@ public class MeetingRoomService {
 Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합니다.
 
 - **외부 호출 시:** 클라이언트가 `service.reserve()`를 호출하면 실제로는 Proxy 객체의 메서드가 호출됩니다. Proxy는 락 로직을 수행한 뒤 실제 타겟 객체를 호출합니다.
-- **내부 호출 시:** `reserve()` 메서드 안에서 `this.processReserve()`를 호출하면, Proxy를 거치지 않고 **`this`**의 메서드를 다이렉트로 호출합니다.
+- **내부 호출 시:** `reserve()` 메서드 안에서 `this.processReserve()`를 호출하면, Proxy를 거치지 않고 `this`의 메서드를 다이렉트로 호출합니다.
 
 **결과:** `processReserve()`에 붙은 `@Transactional`을 처리할 프록시 코드가 실행되지 않으므로, 트랜잭션이 새로 시작되지 않습니다.
 
@@ -97,7 +97,7 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
 
 ### 3.5 TransactionTemplate을 이용한 명시적 제어
 `@Transactional` 어노테이션 대신, 코드 내부에서 트랜잭션 범위를 수동으로 설정합니다. AOP 순서 문제에서 완전히 해방될 수 있는 방법입니다.
-하지만 사용하는 순간, Spring이 자랑하는 PSA와 AOP의 가장 큰 장점인 **"비즈니스 로직과 인프라 로직(트랜잭션)의 분리"**가 깨지게 됩니다.
+하지만 사용하는 순간, Spring이 자랑하는 PSA와 AOP의 가장 큰 장점인 "비즈니스 로직과 인프라 로직(트랜잭션)의 분리"가 깨지게 됩니다.
 - **코드:**
   ```java
   @Service 
