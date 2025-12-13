@@ -1,7 +1,7 @@
 # 회의실 예약 시스템: 동시성 제어를 위한 분산 락과 트랜잭션 적용 전략
 
 ## 1. 배경 및 문제 상황
-회의실 예약 기능은 다수의 사용자가 동시에 같은 자원을 요청하는 대표적인 동시성 이슈 발생 영역입니다. 이를 해결하기 위해 Redisson 기반의 분산 락(`@DistributedLock`)을 도입하였으나, Spring의 `@Transactional`과 함께 사용할 때 실행 순서 및 적용 범위에 대한 구조적 고민이 필요했습니다. 전제는 두 AOP를 하나의 메서드에 걸게 되면 순서 보장이 안 된다는 것입니다.
+회의실 예약 기능은 다수의 사용자가 동시에 같은 자원을 요청하는 대표적인 동시성 이슈 발생 영역입니다. 이를 해결하기 위해 Redisson 기반의 분산 락을 도입하였으나, Spring의 `@Transactional`과 함께 사용할 때 실행 순서 및 적용 범위에 대한 구조적 고민이 필요했습니다. 전제는 두 AOP를 하나의 메서드에 걸게 되면 순서 보장이 안 된다는 것입니다.
 
 ### 핵심 요구 사항
 데이터 정합성을 보장하기 위해 반드시 락이 트랜잭션보다 넓은 범위를 감싸야 합니다.
@@ -19,15 +19,14 @@
 ```java
 public class MeetingRoomService {
     
-    // 1. 외부에서 호출 -> @DistributedLock AOP 적용됨
     @DistributedLock
     public void reserve(Long id) {
-        // 2. 내부 메서드 호출 (this.processReserve)
+        // 내부 메서드 호출 (this.processReserve)
         // -> 프록시를 거치지 않고 인스턴스를 직접 호출하므로 AOP 적용 불가!
         processReserve(id); 
     }
 
-    @Transactional // 3. 적용되지 않음 (무시됨)
+    @Transactional // 적용되지 않음 (무시됨)
     public void processReserve(Long id) {
         // 비즈니스 로직 (트랜잭션 없이 실행되거나, 상위 트랜잭션에 의존)
     }
@@ -45,14 +44,14 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
 이러한 Self-Invocation 문제 때문에, 한 클래스 내에서 어노테이션만으로 락과 트랜잭션을 분리하는 것은 불가능하며 구조적인 해결책이 필요합니다.
 
 ## 3. 해결 방안 상세 검토
+
 ### 3.1 Facade 패턴 도입 (물리적 계층 분리)
 락을 담당하는 서비스와 트랜잭션을 담당하는 서비스를 물리적으로 분리하는 방식입니다.
 
 - **구조:** `LockService (Facade) → BusinessService (Transaction)`
 - **코드:**
   ```java
-  @Component 
-  @RequiredArgsConstructor
+  @Component @RequiredArgsConstructor
   public class MeetingRoomLockFacade {
       private final MeetingRoomService meetingRoomService;
 
@@ -85,43 +84,37 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
 - **장점:** 서비스 계층은 순수 비즈니스 로직에만 집중 가능.
 - **단점:** 락의 범위가 HTTP 요청 처리 전체로 늘어나 성능 저하 우려. 컨트롤러가 인프라 로직을 알게 되어 계층 간 결합도 상승.
 
-### 3.4 Template Method 패턴 (Callback 활용)
-락을 처리하는 템플릿 클래스를 만들고, 비즈니스 로직을 콜백으로 주입받습니다.
+### 3.4 통합 템플릿 (Template-Callback + TransactionTemplate)
+템플릿-콜백 패턴을 사용하여 반복적인 `Lock-Transaction` 로직을 캡슐화하는 방식입니다. 이 방식이 AOP Self-Invocation 문제를 해결하려면, **반드시 `TransactionTemplate`을 이용한 프로그래밍 방식의 트랜잭션 제어가 결합되어야 합니다.**
 
+- **구조:** 템플릿(Executor)이 락 획득과 트랜잭션 시작을 모두 책임지고, 실제 비즈니스 로직은 콜백으로 주입받아 실행합니다.
 - **코드:**
   ```java
-  lockTemplate.execute("lockKey", () -> meetingRoomService.reserve(id));
-  ```
-- **장점:** 락 정책(재시도, 타임아웃)을 한 곳에서 중앙 관리 가능.
-- **단점:** 람다식 사용 등으로 코드가 복잡해질 수 있음.
-
-### 3.5 TransactionTemplate을 이용한 명시적 제어
-`@Transactional` 어노테이션 대신, 코드 내부에서 트랜잭션 범위를 수동으로 설정합니다. AOP 순서 문제에서 완전히 해방될 수 있는 방법입니다.
-하지만 사용하는 순간, Spring이 자랑하는 PSA와 AOP의 가장 큰 장점인 "비즈니스 로직과 인프라 로직(트랜잭션)의 분리"가 깨지게 됩니다.
-보통 복잡한 트랜잭션 제어 상황에서 어쩔 수 없이 선택하는 경향이 있습니다.
-- **코드:**
-  ```java
-  @Service 
-  @RequiredArgsConstructor
-  public class MeetingRoomService {
+  @Component @RequiredArgsConstructor
+  public class LockAndTransactionExecutor {
+      private final DistributedLock distributedLock;
       private final TransactionTemplate transactionTemplate;
 
-      @DistributedLock(key = "#id")
-      public void reserve(Long id) {
-          // 락 획득 상태에서 트랜잭션 시작 -> 커밋 -> 종료 보장
-          transactionTemplate.executeWithoutResult(status -> {
-              MeetingRoom room = repository.findById(id);
-              room.reserve();
+      public <T> T execute(String lockKey, Supplier<T> operation) {
+          // 1. 락 획득
+          return distributedLock.executeWithLock(lockKey, ..., () -> {
+              // 2. 트랜잭션 시작
+              return transactionTemplate.execute(status -> {
+                  // 3. 콜백(비즈니스 로직) 실행
+                  return operation.get();
+              });
           });
       }
   }
   ```
 - **장점:**
-  - `Lock → Transaction` 순서를 코드 라인 레벨에서 물리적으로 강제할 수 있음.
-  - Facade 클래스를 추가하지 않고 단일 클래스에서 처리가 가능함.
-- **단점:** Spring의 장점을 버림.
+  - `Lock → Transaction` 순서를 코드 레벨에서 완벽히 보장.
+  - AOP 프록시 문제에서 완전히 자유로우며, 재사용성이 매우 높음.
+- **단점:**
+  - Spring의 핵심 기능인 선언적 트랜잭션(`@Transactional`)의 이점을 포기하게 됨.
+  - 비즈니스 로직 자체의 트랜잭션 여부를 파악하기 위해 호출부를 확인해야 함.
 
-### 3.6 자기 자신 주입 (Self-Invocation 우회)
+### 3.5 자기 자신 주입 (Self-Invocation 우회)
 클래스 내부에서 자기 자신을 주입받아, 메서드 호출 시 `this`가 아닌 주입받은 프록시 객체를 사용하게 만듭니다.
 
 - **코드:**
@@ -129,14 +122,12 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
   @Service
   public class MeetingRoomService {
 
-      @Resource 
-      @Lazy // 순환 참조(Circular Dependency) 방지 필수
+      @Resource @Lazy // 순환 참조(Circular Dependency) 방지 필수
       private MeetingRoomService self;
 
       @DistributedLock
       public void reserve(Long id) {
           // this.processReserve가 아니라 self.processReserve 호출
-          // 프록시를 거치게 되므로 트랜잭션 적용됨
           self.processReserve(id); 
       }
 
@@ -154,44 +145,29 @@ Spring AOP는 대상 빈을 감싸는 프록시 객체를 생성하여 동작합
 | 1. Facade 패턴 | 중 | 최상 | 상 | Facade의 사용 목적을 보면 쓸 수 없음 |
 | 2. `@Order` 설정 | 하 | 중 | 중 | 설정 의존적, 사이드 이펙트 주의 |
 | 3. Controller | 하 | 하 | 하 | 간단한 프로젝트용, 성능 이슈 가능성 다분, 계층간 임무에 충실하지 않음. |
-| 4. Template Method 패턴 | 상 | 상 | 중 | 콜백지옥 조심. |
-| 5. TransactionTemplate | 중 | 최상 | 상 | 나쁘지 않음. 하지만 Spring의 장점을 버릴 건가..? |
-| 6. Self-Injection | 중 | 중 | 하 | 순환 참조 이슈, 같은 레이어를 부르는 행위는 자제하는 게 좋아보임. |
+| **4. 통합 템플릿** | **상** | **최상** | **상** | **재사용성 극대화. 단, 선언적 트랜잭션(@Transactional) 이점 포기.** |
+| 5. Self-Injection | 중 | 중 | 하 | 순환 참조 이슈, 같은 레이어를 부르는 행위는 자제하는 게 좋아보임. |
 
-### 최종 선택
-템플릿 메서드 패턴의 의도를 채택하고, 이를 Spring에서 가장 잘 표현하는 방법인 전략 패턴으로 구현한 템플릿-콜백 방식을 도입하기로 결정했습니다.
+### 최종 선택: 트랜잭션 경계 분리를 위한 서비스 계층 분리 (Service Layer Separation)
 
-  - 의도: 템플릿 메서드 패턴
-    - 알고리즘의 골격(Lock → Transaction → Business Logic → Unlock)은 템플릿이 정의
-    - 세부 구현(비즈니스 로직)은 클라이언트가 주입
-  - 구현 방식: 전략 패턴 + 템플릿-콜백
-    - 상속(Inheritance) 대신 조합(Composition) 사용
-    - 람다(Supplier<T>)로 전략을 런타임에 주입
-    - Spring의 JdbcTemplate, RestTemplate과 동일한 구조
+초기에 가장 유력하게 검토했던 템플릿-콜백 패턴은, 그 자체만으로는 Spring AOP의 Self-Invocation 문제를 해결하지 못하는 명확한 한계를 가지고 있었습니다. 이 문제를 해결하기 위해서는 템플릿 내부에 `TransactionTemplate`을 사용하여 프로그래밍 방식으로 트랜잭션을 직접 제어해야만 합니다. 이는 Spring의 강력한 기능인 선언적 트랜잭션의 이점을 포기하고, 비즈니스 로직과 인프라 로직의 분리 원칙을 일부 훼손하는 방식이기에 최종안으로 채택하지 않았습니다.
 
-  락 획득과 해제, 예외 처리처럼 변하지 않는 인프라 로직은 템플릿으로 격리하고, 비즈니스 로직만 콜백으로 주입하는 방식이 관심사의 분리라는 본질에 가장 부합하기 때문입니다.
+또한, Facade 패턴을 직접적으로 적용하는 방안 역시 논의되었습니다. 하지만 이는 여러 복잡한 서브시스템을 감싸 단순화하는 고전적인 용례와는 거리가 있어, 패턴의 본래 의도와는 맞지 않는다는 결론에 도달했습니다.
 
-Self-Injection, Facade 패턴과 비교해도 구조적, 의미적 우위를 가지고 있습니다.
-1. 코드 중복을 제거 (DRY 원칙)
-2. 클래스 폭발을 방지 (단일 Executor)
-3. 관심사를 명확히 분리 (인프라 vs 비즈니스)
-4. Spring 철학에 부합 (조합 > 상속)
-5. 유지보수성을 극대화 (변경 지점 최소화)
+따라서 저희는 위 대안들의 한계를 극복하고 문제의 본질에 집중하여, `Lock`과 `Transaction`의 경계를 명확히 분리하고 제어하는 새로운 서비스 계층을 만드는 것을 최종 해결책으로 선택했습니다.
 
-- **코드:**
-  ```java
-  class DistributedLockExecutor {
-      public <T> T executeWithLock(String lockKey, Supplier<T> operation) {
-          // Lock 획득
-          T result = operation.get();  // 전략 실행
-          // Lock 해제
-          return result;
-      }
-  }
+이 방식의 핵심은 다음과 같습니다.
 
-  // 람다로 간단히 전략 주입
-  lockExecutor.executeWithLock(
-      "meeting-room:123",
-      () -> createReservation(...)
-  );
-```
+1.  **조정 계층 (Orchestration Layer) 신설:**
+    새로 생성된 외부 계층(예: `MeetingRoomLockService`)은 오직 **동시성 제어(Lock)라는 인프라적 책임**만을 담당합니다. 이 계층은 비즈니스 로직을 직접 수행하지 않고, 락을 획득한 뒤 내부 계층을 호출하는 조정자(Orchestrator) 역할을 합니다.
+
+2.  **비즈니스 계층 (Business Logic Layer) 분리:**
+    기존 서비스에서 분리된 내부 계층(예: `ReservationService`)은 `@Transactional` 하에서 **순수한 비즈니스 로직**만을 책임집니다. 이 구조는 '조정 계층 → 비즈니스 계층'으로 이어지는 명백한 외부 Bean 호출을 만들어내므로, Spring AOP가 정상적으로 트랜잭션을 적용하게 만듭니다.
+
+결과적으로 이 구조는 다음과 같은 장점을 가집니다.
+
+*   `Lock → Transaction` 실행 순서를 코드 구조 수준에서 완벽하게 보장합니다.
+*   AOP의 기술적 한계를 가장 Spring다운 방식(선언적 트랜잭션 유지)으로 해결합니다.
+*   각 계층의 책임이 명확해져 코드의 가독성과 유지보수성이 향상됩니다.
+
+이는 특정 디자인 패턴의 이름을 따르기보다, 우리가 마주한 문제를 해결하기 위한 가장 실용적이고 안정적인 아키텍처라고 결정했고 적용해보았습니다.
