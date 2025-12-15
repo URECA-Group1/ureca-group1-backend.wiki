@@ -15,8 +15,6 @@ Redis 3대 기능:
 - Redis Cache만 사용하므로 캐시 정합성 문제가 없음
 - WebSocket도 아직 구현되지 않음
 
-하지만 **학습 목적**과 **향후 WebSocket 구현 대비**를 위해 미리 적용해보았습니다.
-
 ---
 
 ## 1. Redis Pub/Sub이란?
@@ -154,7 +152,7 @@ Publisher → Exchange → Queue → Consumer
 
 ### Redis Pub/Sub이 좋은 이유
 
-#### ✅ 1. 극도로 낮은 지연시간 (< 1ms)
+####  1. 극도로 낮은 지연시간 (< 1ms)
 
 ```
 이벤트 발생 → 1ms 이내 → 모든 서버 수신
@@ -163,7 +161,7 @@ Publisher → Exchange → Queue → Consumer
 
 Kafka(10~50ms), RabbitMQ(5~20ms)보다 **10배 이상 빠름**
 
-#### ✅ 2. 간단한 구현
+####  2. 간단한 구현
 
 ```java
 // 발행 (3줄)
@@ -178,7 +176,7 @@ public void onMessage(Message message, byte[] pattern) {
 
 Kafka의 파티션/컨슈머 그룹, RabbitMQ의 Exchange/Queue 설정 불필요
 
-#### ✅ 3. 기존 인프라 활용
+####  3. 기존 인프라 활용
 
 ```
 우리 프로젝트는 이미 Redis 사용 중:
@@ -189,7 +187,7 @@ Kafka의 파티션/컨슈머 그룹, RabbitMQ의 Exchange/Queue 설정 불필요
 → 설정만 추가하면 끝
 ```
 
-#### ✅ 4. 메시지 유실 감수 가능한 도메인
+####  4. 메시지 유실 감수 가능한 도메인
 
 ```
 알림 시스템의 특성:
