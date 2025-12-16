@@ -102,10 +102,10 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 배포 방식: 쉘 스크립트 및 Linux 명령어 활용
 
 상세 단계:
-- 코드 동기화: git pull을 통해 원격 저장소의 최신 변경 사항 반영.
-- 클린 빌드: ./gradlew clean build -x test로 기존 빌드 아티팩트 제거 후 재생성.
-- 프로세스 정리: fuser -k 8080/tcp 및 kill -9 명령어로 기존 프로세스를 확실하게 종료 (포트 충돌 방지).
-- 백그라운드 실행: nohup java -jar ... & 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
+- 코드 동기화: `git pull` 을 통해 원격 저장소의 최신 변경 사항 반영.
+- 클린 빌드: `./gradlew clean build -x test` 로 기존 빌드 아티팩트 제거 후 재생성.
+- 프로세스 정리: `fuser -k 8080/tcp 및 kill -9` 명령어로 기존 프로세스를 확실하게 종료 (포트 충돌 방지).
+- 백그라운드 실행: `nohup java -jar ... &` 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
 
 
 # 6. 트러블슈팅 (Troubleshooting & Lessons Learned)
