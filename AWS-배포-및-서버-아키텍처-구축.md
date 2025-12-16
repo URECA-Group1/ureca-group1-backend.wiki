@@ -15,19 +15,23 @@
 
 ### 3) 보안 그룹 (Security Group) 설정
 외부에서의 무분별한 접근을 막고 필요한 포트만 개방했습니다.
-<html>
-<body>
-<!--StartFragment--><html><head></head><body>
-프로토콜 | 포트 | 소스 | 설명
--- | -- | -- | --
-TCP | 80 (HTTP) | 0.0.0.0/0 | Nginx 웹 서버 (사용자 접속 진입점)
-TCP | 443 (HTTPS) | 0.0.0.0/0 | SSL 보안 통신 (보안 접속 필수 포트)
-TCP | 22 (SSH) | 내 IP / 팀원 IP | 서버 관리자 원격 접속용
-TCP | 8080 | 0.0.0.0/0 | Spring Boot API (개발 및 테스트 목적)
 
-</body></html><!--EndFragment-->
-</body>
-</html>
+- TCP 80 (HTTP)
+접속 허용: 0.0.0.0/0 (전체 허용)
+설명: Nginx 웹 서버 (사용자 접속 진입점)
+
+- TCP 443 (HTTPS)
+접속 허용: 0.0.0.0/0 (전체 허용)
+설명: SSL 보안 통신 (보안 접속 필수 포트)
+
+- TCP 22 (SSH)
+접속 허용: 내 IP / 팀원 IP (특정 IP만 허용)
+설명: 서버 관리자 원격 접속용
+
+- TCP 8080
+접속 허용: 0.0.0.0/0 (전체 허용)
+설명: Spring Boot API (개발 및 테스트 목적)
+
 ## 2-2. 도메인 및 네트워크 설정
 사용자가 기억하기 쉬운 도메인 주소를 제공하고, 프론트엔드와 백엔드 서비스를 논리적으로 분리하기 위해 Route 53을 구성했습니다.
 ### 1) Route 53 호스팅 영역 구성
@@ -37,17 +41,16 @@ TCP | 8080 | 0.0.0.0/0 | Spring Boot API (개발 및 테스트 목적)
 
 ### 2) 레코드(Record) 등록 현황
 하나의 탄력적 IP를 바라보되, 서브도메인을 활용하여 서비스 목적을 분리했습니다.
-<html>
-<body>
-<!--StartFragment--><html><head></head><body>
-레코드 이름 (Domain) | 유형 | 값 (Target) | 역할
--- | -- | -- | --
-urecastudycafe.store | A | [EC2 탄력적 IP] | Frontend메인 웹 서비스 접근 주소
-api.urecastudycafe.store | A | [EC2 탄력적 IP] | Backend API클라이언트가 데이터를 요청하는 API 서버 주소
+- urecastudycafe.store
+유형: A 레코드
+값: [EC2 탄력적 IP]
+역할: Frontend 메인 웹 서비스 접근 주소
 
-</body></html><!--EndFragment-->
-</body>
-</html>
+- api.urecastudycafe.store
+유형: A 레코드
+값: [EC2 탄력적 IP]
+역할: Backend API (클라이언트가 데이터를 요청하는 API 서버 주소)
+
 # 3. 서버 환경 구성 (Server Environment)
 ## 3-1. 필수 패키지 설치
 JDK 17 설치 (amazon-corretto-17)
