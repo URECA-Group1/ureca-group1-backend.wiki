@@ -90,8 +90,3 @@ services:
     3.  **Sequential Processing:** Consumer는 파티션 내의 메시지를 **순차적으로(Single Threaded within Partition)** 처리함.
   * **결과:** 복잡한 DB Lock이나 Redis 분산 락 없이도 데이터 정합성 보장 및 성능 확보.
 
-## 7\. 트러블슈팅 및 운영 팁 (Troubleshooting)
-
-  * **메시지 포맷 에러:** JSON 파싱 실패 시 예외 처리(`try-catch`)로 Consumer 중단 방지.
-  * **데이터 유실 방지:** Producer의 `acks` 설정 및 Consumer의 `Offset` 커밋 전략 (Auto vs Manual).
-  * **모니터링:** Kafka-UI 등을 활용한 토픽 모니터링 방법.
