@@ -107,41 +107,70 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 - 프로세스 정리: fuser -k 8080/tcp 및 kill -9 명령어로 기존 프로세스를 확실하게 종료 (포트 충돌 방지).
 - 백그라운드 실행: nohup java -jar ... & 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
 
-# 5. 백엔드 설정 (Spring Boot Configuration)
-## 5-1. 프로덕션 환경 분리 (application-prod.yml)
-DB 연결 정보, Redis 설정
 
-OAuth2 리다이렉트 URI 설정: localhost가 아닌 실제 도메인(https://api...) 적용
+# 6\. 트러블슈팅 (Troubleshooting & Lessons Learned)
 
-## 5-2. CORS 설정 (Cross-Origin Resource Sharing)
-SecurityConfig.java 설정: AllowedOrigins에 프론트엔드 도메인 추가
+프로젝트 진행 중 발생한 주요 기술적 이슈와 그 해결 과정을 기록합니다. 단순한 에러 해결을 넘어 시스템 구조를 이해하는 계기가 되었습니다.
 
-SuccessHandler 수정: 소셜 로그인 성공 후 리다이렉트 주소 변경
+## 6-1. CORS 설정 (Nginx & Spring Security)
 
-# 6. 트러블슈팅 (Troubleshooting & Lessons Learned) 
-## 6-1. CORS 지옥 탈출기
-문제: Nginx와 Spring Boot의 이중 설정으로 인한 Multiple Values 에러
+  * **문제상황:** 프론트엔드에서 API 요청 시 CORS 에러 발생. Spring Boot와 Nginx 양쪽에서 CORS를 설정하다 보니 헤더가 중복되어 `Multiple Values` 에러가 발생함.
+  * **원인분석:** Nginx가 리버스 프록시로 동작하며 Access-Control-Allow-Origin 헤더를 추가하는데, Spring Security 설정에서도 동일한 헤더를 추가하고 있었음.
+  * **해결:** Nginx 설정(`nginx.conf`)의 CORS 관련 헤더를 주석 처리(\#)하고, **Spring Boot(SecurityConfig)에서만 CORS를 관리**하도록 통일하여 해결.
 
-해결: Nginx의 Access-Control-Allow-Origin 헤더 주석 처리 (#)
+## 6-2. 좀비 프로세스와 포트 충돌 (Zombie Process)
 
-## 6-2. 소셜 로그인(OAuth2) 리다이렉트 문제
-문제: 배포 후에도 localhost:3000으로 이동하거나 404 에러 발생
+  * **문제상황:** 배포 스크립트 실행 시 `Web server failed to start. Port 8080 was already in use` 에러가 반복됨. `kill` 명령어를 수행했음에도 포트가 비워지지 않음.
+  * **원인분석:**
+    1.  이전 프로세스가 비정상 종료되면서 고아(Orphan) 상태가 되거나, `root` 권한으로 실행되어 일반 유저(`ec2-user`) 권한의 `kill` 명령이 먹히지 않음.
+    2.  `java -jar` 실행 시 부모 프로세스만 죽고 자식 프로세스가 살아남는 현상 발견.
+  * **해결:**
+      * `ps -ef | grep java`로 \*\*PID와 소유자(User)\*\*를 정확히 확인.
+      * `sudo kill -9 [PID]`로 **관리자 권한을 사용하여 강제 종료**.
+      * 배포 스크립트에 `fuser -k 8080/tcp` 명령어를 추가하여 포트를 점유 중인 프로세스를 확실하게 정리하도록 개선.
 
-해결: application.yml 및 SuccessHandler 내 하드코딩된 주소를 실제 도메인으로 수정
+## 6-4. CI/CD 파이프라인 단절 (Missing S3 Artifact)
 
-## 6-3. 배포 반영이 안 되는 문제
-문제: yml을 수정했으나 적용되지 않음
+  * **문제상황:** GitHub Actions는 성공(Success)하고 CodeDeploy 로그에도 오류가 없는데, EC2에 배포가 되지 않음.
 
-해결: 수정 후 반드시 빌드 (./gradlew build) 및 재시작 필요성 인지
+# 7\. 유지보수 및 모니터링 (Maintenance & Operation)
 
-## 6-4. 서버 프로세스 관리
-nohup과 백그라운드 실행(&)의 이해
+안정적인 서비스 운영을 위한 필수 명령어와 수동 배포 절차입니다.
 
-서버 종료 시 exit 명령어로 안전하게 로그아웃하기 (SIGHUP 방지)
+## 7-1. 로그 모니터링 (Logging)
 
-# 7. 유지보수 및 모니터링 (Maintenance)
-로그 확인하기: tail -f nohup.out (실시간 로그), /var/log/nginx/error.log (Nginx 에러)
+  * **실시간 애플리케이션 로그 확인:**
+   
+    # nohup으로 실행된 백그라운드 로그 보기 (실시간)
+    tail -f nohup.out
+   
+  * **Nginx 에러 로그:** (502 Bad Gateway 등 발생 시)
+    
+    sudo tail -f /var/log/nginx/error.log
+   
 
-프로세스 확인 및 종료: ps -ef | grep java, kill -9 [PID]
+## 7-2. 프로세스 제어 (Process Management)
 
-수동 재배포 명령어 모음
+  * **자바 프로세스 확인:**
+    ps -ef | grep java
+
+  * **프로세스 강제 종료:**
+    # PID를 확인 후 종료 (권한 문제 시 sudo 추가)
+    sudo kill -9 [PID]
+
+    # 또는 포트 번호로 즉시 종료
+    fuser -k 8080/tcp
+
+## 7-3. 수동 재배포 표준 절차 (Standard Procedure)
+
+CI/CD 이슈 발생 시 사용하는 가장 확실한 배포 순서입니다.
+
+1.  **코드 동기화:** `git pull`
+2.  **권한 부여:** `chmod +x gradlew`
+3.  **클린 빌드:** `./gradlew clean build -x test`
+4.  **기존 종료:** `fuser -k 8080/tcp`
+5.  **서버 실행:**
+    # 백그라운드 실행 및 로그 남기기
+    nohup java -jar -Dspring.profiles.active=prod build/libs/ureca-group1-backend-0.0.1-SNAPSHOT.jar &
+
+6.  **안전한 로그아웃:** 터미널 종료 전 `exit` 명령어 사용 (세션이 끊겨도 서버 유지).
