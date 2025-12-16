@@ -244,7 +244,8 @@ Feign Client는 선언형(Declarative) HTTP 클라이언트로, 인터페이스 
 - 기존 레거시 시스템:
   - RestTemplate 유지 또는 점진적 전환
 
-Spring 공식 문서에서도 RestTemplate은 유지보수 단계에 들어간 상태이며, 비동기 또는 확장성을 고려한 경우 WebClient 사용을 권장하고 있습니다.
+Spring 공식 문서에서도 RestTemplate은 유지보수 단계에 들어간 상태이며,  
+비동기 또는 확장성을 고려한 경우 WebClient 사용을 권장하고 있습니다.
 
 다만, 본 프로젝트와 같이 **외부 결제 API를 동기 방식으로 안정적으로 호출**하는 구조에서는  
 Feign Client가 코드 가독성, 설정 분리, 테스트 측면에서 가장 적합하다고 판단하였습니다.
