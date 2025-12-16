@@ -24,7 +24,8 @@
 ### 3.1 백엔드
 
 #### 3.1.1 Feign Client 사용
-**설명**: Spring Boot 환경에서 외부 REST API를 호출할 때, 인터페이스 기반 선언적 방법을 사용하여 코드량을 줄이고 유지보수를 용이하게 하기 위해 Feign Client를 선택했습니다. 인증 헤더, URL 매핑 등을 설정 파일에서 관리할 수 있어 반복 코드 최소화가 가능합니다.
+Spring Boot 환경에서 외부 REST API를 호출할 때, 인터페이스 기반 선언적 방법을 사용하여 코드량을 줄이고 유지보수를 용이하게 하기 위해 Feign Client를 선택했습니다.  
+인증 헤더, URL 매핑 등을 설정 파일에서 관리할 수 있어 반복 코드 최소화가 가능합니다.
 
 **코드: PaymentClient.java**
 ```java
@@ -39,11 +40,11 @@ public interface PaymentClient {
 }
 ```
 
-- 이 방식은 RestTemplate 대비 유지보수성이 뛰어납니다. RestTemplate은 HTTP 요청 생성, 인증, 헤더, 예외 처리를 직접 구현해야 하므로 코드가 늘어나고 테스트가 복잡해집니다. Feign은 인터페이스만 정의하면 Spring이 구현체를 생성하므로 테스트, 재사용, 인증 적용이 간단합니다.
+- 이 방식은 RestTemplate 대비 유지보수성이 뛰어납니다.<br/>RestTemplate은 HTTP 요청 생성, 인증, 헤더, 예외 처리를 직접 구현해야 하므로 코드가 늘어나고 테스트가 복잡해집니다.<br/>Feign은 인터페이스만 정의하면 Spring이 구현체를 생성하므로 테스트, 재사용, 인증 적용이 간단합니다.
 
 #### 3.1.2 인증 처리
 
-**설명**: 토스 API는 Basic Auth를 사용합니다. 따라서 Feign Client 호출 시 RequestInterceptor를 통해 인증 헤더를 자동으로 추가했습니다.
+토스 API는 Basic Auth를 사용합니다. 따라서 Feign Client 호출 시 RequestInterceptor를 통해 인증 헤더를 자동으로 추가했습니다.
 
 **코드: PaymentFeignConfig.java**
 ```java
@@ -62,7 +63,7 @@ public RequestInterceptor requestInterceptor() {
 
 #### 3.1.3 결제 승인 및 트랜잭션 처리
 
-**설명**: 결제 승인과 DB 포인트 충전을 하나의 트랜잭션으로 묶어, 외부 API 호출 중 오류가 발생하면 DB 롤백이 가능하도록 설계했습니다.
+결제 승인과 DB 포인트 충전을 하나의 트랜잭션으로 묶어, 외부 API 호출 중 오류가 발생하면 DB 롤백이 가능하도록 설계했습니다.
 
 **코드: PaymentService.java**
 ```java
@@ -95,7 +96,7 @@ public void confirmPayment(PaymentConfirmRequest request, Long userId) {
 
 ##### 3.1.4 DTO 설계
 
-**설명**: API 요청 구조를 명확히 하기 위해 DTO를 설계했습니다. 서비스 계층과 API 호출 구조를 분리하고 Swagger 문서화를 지원합니다.
+API 요청 구조를 명확히 하기 위해 DTO를 설계했습니다. 서비스 계층과 API 호출 구조를 분리하고 Swagger 문서화를 지원합니다.
 
 **코드: PaymentConfirmRequest.java**
 
@@ -110,8 +111,7 @@ public record PaymentConfirmRequest (
 ### 3.2 프론트
 #### 3.2.1 결제 위젯 초기화
 
-**설명**: Toss SDK를 사용하여 결제 위젯을 초기화하고, CSR 환경에서 customerKey를 안전하게 생성했습니다.
-
+Toss SDK를 사용하여 결제 위젯을 초기화하고, CSR 환경에서 customerKey를 안전하게 생성했습니다.
 
 ```JavaScript
 const clientKey = "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm";
@@ -131,7 +131,7 @@ useEffect(() => {
 
 #### 3.2.2 결제 요청 및 성공/실패 처리
 
-**설명**: 사용자가 결제를 완료하면 SuccessPage에서 백엔드 API를 호출하여 결제를 승인하고 포인트를 충전합니다. 실패 시 FailPage에서 오류를 안내합니다.
+사용자가 결제를 완료하면 SuccessPage에서 백엔드 API를 호출하여 결제를 승인하고 포인트를 충전합니다. 실패 시 FailPage에서 오류를 안내합니다.
 
 **코드: SuccessPage.tsx**
 
