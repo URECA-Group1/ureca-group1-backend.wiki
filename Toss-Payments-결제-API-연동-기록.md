@@ -108,6 +108,8 @@ public record PaymentConfirmRequest (
 ) {}
 ```
 
+---
+
 ### 3.2 프론트
 #### 3.2.1 결제 위젯 초기화
 
@@ -176,6 +178,8 @@ return (
 
 - 예외 처리에는 필수 약관 미동의, 사용자가 결제 취소, 기타 오류를 구분하여 UX를 고려했습니다.
 
+---
+
 ### 3.3 Feign Client vs RestTemplate
 
 **RestTemplate**
@@ -201,6 +205,8 @@ return (
 ```
 
 **결론**: 반복적인 API 호출이나 인증이 필요한 서비스는 Feign Client가 효율적이며 유지보수가 쉽습니다.
+
+---
 
 ## 4. 배운 점
 
