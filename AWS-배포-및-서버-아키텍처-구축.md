@@ -108,7 +108,7 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 - 백그라운드 실행: nohup java -jar ... & 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
 
 
-# 6\. 트러블슈팅 (Troubleshooting & Lessons Learned)
+# 6. 트러블슈팅 (Troubleshooting & Lessons Learned)
 
 프로젝트 진행 중 발생한 주요 기술적 이슈와 그 해결 과정을 기록합니다. 단순한 에러 해결을 넘어 시스템 구조를 이해하는 계기가 되었습니다.
 
@@ -141,12 +141,12 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 
   * **실시간 애플리케이션 로그 확인:**
    
-    # nohup으로 실행된 백그라운드 로그 보기 (실시간)
-    tail -f nohup.out
+    nohup으로 실행된 백그라운드 로그 보기 (실시간)
+    `tail -f nohup.out`
    
   * **Nginx 에러 로그:** (502 Bad Gateway 등 발생 시)
     
-    sudo tail -f /var/log/nginx/error.log
+    `sudo tail -f /var/log/nginx/error.log`
    
 
 ## 7-2. 프로세스 제어 (Process Management)
@@ -155,11 +155,11 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
     ps -ef | grep java
 
   * **프로세스 강제 종료:**
-    # PID를 확인 후 종료 (권한 문제 시 sudo 추가)
-    sudo kill -9 [PID]
+    PID를 확인 후 종료 (권한 문제 시 sudo 추가)
+    `sudo kill -9 [PID]`
 
-    # 또는 포트 번호로 즉시 종료
-    fuser -k 8080/tcp
+    또는 포트 번호로 즉시 종료
+    `fuser -k 8080/tcp`
 
 ## 7-3. 수동 재배포 표준 절차 (Standard Procedure)
 
@@ -170,7 +170,7 @@ CI/CD 이슈 발생 시 사용하는 가장 확실한 배포 순서입니다.
 3.  **클린 빌드:** `./gradlew clean build -x test`
 4.  **기존 종료:** `fuser -k 8080/tcp`
 5.  **서버 실행:**
-    # 백그라운드 실행 및 로그 남기기
-    nohup java -jar -Dspring.profiles.active=prod build/libs/ureca-group1-backend-0.0.1-SNAPSHOT.jar &
+백그라운드 실행 및 로그 남기기
+    `nohup java -jar -Dspring.profiles.active=prod build/libs/ureca-group1-backend-0.0.1-SNAPSHOT.jar &`
 
 6.  **안전한 로그아웃:** 터미널 종료 전 `exit` 명령어 사용 (세션이 끊겨도 서버 유지).
