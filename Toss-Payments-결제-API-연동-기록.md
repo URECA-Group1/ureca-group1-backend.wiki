@@ -180,7 +180,7 @@ return (
 
 ---
 
-### 3.3 Feign Client vs RestTemplate
+### 3.3 RestTemplate vs Feign Client
 
 외부 API 연동을 위해 Spring 기반 애플리케이션에서는 주로 RestTemplate 또는 Feign Client가 사용됩니다.  
 두 방식은 목적과 사용 환경에 따라 각각의 장단점을 가지고 있습니다.
