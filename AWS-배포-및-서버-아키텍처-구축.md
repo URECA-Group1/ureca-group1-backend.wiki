@@ -84,20 +84,28 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 보안 효과: 클라이언트와 서버 간 통신 암호화 (패킷 감청 방지).
 자동 리다이렉트: http:// (80 포트)로 접속하더라도 자동으로 https:// (443 포트)로 전환되도록 Nginx 설정을 업데이트했습니다.
 
-# 4. CI/CD 자동화 (AWS CodeDeploy)
-## 4-1. 배포 프로세스 설계
-GitHub Push → AWS S3 → CodeDeploy → EC2 배포 흐름
+# 4. 배포 시스템 및 CI/CD (Deployment Pipeline)
+## 4-1. 배포 프로세스 및 권한 설계
+설계 흐름: GitHub Push → GitHub Actions 빌드 → S3에 아티팩트(.zip) 업로드 → CodeDeploy가 EC2에 배포
 
-IAM 역할(Role) 생성 및 권한 부여 (EC2용, CodeDeploy용)
+권한 설정 (IAM):
+- EC2 Role: S3 접근 권한 및 CodeDeploy 에이전트 구동 권한 부여.
+- CodeDeploy Role: EC2 인스턴스에 접근하여 배포를 수행할 수 있는 권한 부여.
 
-## 4-2. 배포 스크립트 작성
-appspec.yml: 배포 단계별 실행 파일 지정
+구성 파일 작성:
+- appspec.yml: 배포 단계별(BeforeInstall, ApplicationStart 등) 실행 순서 정의.
+- deploy.sh: 프로세스 종료 및 재시작 스크립트 작성.
 
-deploy.sh:
+## 4-2. 최종 배포 프로세스 (Current Workflow)
+현재는 안정적인 서비스 운영을 위해 **"Git Pull → Clean Build → 프로세스 강제 종료 → 백그라운드 실행"**의 4단계를 수행하는 스크립트 방식으로 배포하고 있습니다.
 
-기존 프로세스 종료 (fuser -k or kill)
+배포 방식: 쉘 스크립트 및 Linux 명령어 활용
 
-새 버전 빌드 및 실행 (nohup java -jar ...)
+상세 단계:
+- 코드 동기화: git pull을 통해 원격 저장소의 최신 변경 사항 반영.
+- 클린 빌드: ./gradlew clean build -x test로 기존 빌드 아티팩트 제거 후 재생성.
+- 프로세스 정리: fuser -k 8080/tcp 및 kill -9 명령어로 기존 프로세스를 확실하게 종료 (포트 충돌 방지).
+- 백그라운드 실행: nohup java -jar ... & 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
 
 # 5. 백엔드 설정 (Spring Boot Configuration)
 ## 5-1. 프로덕션 환경 분리 (application-prod.yml)
