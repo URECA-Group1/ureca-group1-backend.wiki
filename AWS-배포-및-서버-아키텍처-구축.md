@@ -1,9 +1,6 @@
-
-아키텍처 다이어그램: (Frontend(Vercel) ↔ Nginx(EC2) ↔ Spring Boot ↔ DB 구조)
-
-# 2. 인프라 구축 (Infrastructure)
+# 1. 인프라 구축 (Infrastructure)
 프로젝트의 안정적인 운영과 배포를 위해 AWS 클라우드 환경을 기반으로 인프라를 구축했습니다. Spring Boot 백엔드와 Kafka 미들웨어, Nginx 웹 서버를 단일 EC2 인스턴스에 통합하여 관리 효율성을 높였습니다.
-## 2-1. AWS EC2 인스턴스 생성 및 세팅
+## 1-1. AWS EC2 인스턴스 생성 및 세팅
 ### 1) 인스턴스 사양 및 OS
 - 인스턴스 이름: ureca-group1-server
 - OS: Amazon Linux 2023
@@ -32,7 +29,7 @@
 접속 허용: 0.0.0.0/0 (전체 허용)
 설명: Spring Boot API (개발 및 테스트 목적)
 
-## 2-2. 도메인 및 네트워크 설정
+## 1-2. 도메인 및 네트워크 설정
 사용자가 기억하기 쉬운 도메인 주소를 제공하고, 프론트엔드와 백엔드 서비스를 논리적으로 분리하기 위해 Route 53을 구성했습니다.
 ### 1) Route 53 호스팅 영역 구성
 - 도메인 구입처: 가비아 (Gabia)
@@ -51,9 +48,9 @@
 값: [EC2 탄력적 IP]
 역할: Backend API (클라이언트가 데이터를 요청하는 API 서버 주소)
 
-# 3. 서버 환경 구성 (Server Environment)
+# 2. 서버 환경 구성 (Server Environment)
 안정적인 애플리케이션 구동을 위해 OS 레벨의 필수 패키지를 설치하고, 메모리 부족 방지 및 웹 서버 보안 환경을 구축했습니다.
-## 3-1. 필수 패키지 설치 및 시스템 설정
+## 2-1. 필수 패키지 설치 및 시스템 설정
 ### 1) JDK 17 설치 (Java Development Kit)
 Spring Boot 3.x 버전 구동을 위해 Amazon Corretto 17을 설치했습니다.
 설치 패키지: java-17-amazon-corretto
@@ -68,7 +65,7 @@ EC2 인스턴스의 물리적 RAM 부족 시, 디스크의 일부를 가상 메�
 설정 크기: 2GB (물리 메모리 부족 시 OOM Killer에 의해 프로세스가 강제 종료되는 현상 방지)
 구성 파일: /swapfile 생성 및 /etc/fstab 등록을 통해 재부팅 후에도 유지되도록 설정.
 
-## 3-2. 웹 서버(Nginx) 구축
+## 2-2. 웹 서버(Nginx) 구축
 클라이언트의 요청을 가장 먼저 받아 백엔드로 전달하는 **웹 서버(Web Server)**이자 **리버스 프록시(Reverse Proxy)**로 Nginx를 채택했습니다.
 ### 1) Nginx 설치 및 라이프사이클 관리
 설치: Amazon Linux 2023 기본 패키지 매니저(dnf) 사용.
@@ -84,8 +81,8 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 보안 효과: 클라이언트와 서버 간 통신 암호화 (패킷 감청 방지).
 자동 리다이렉트: http:// (80 포트)로 접속하더라도 자동으로 https:// (443 포트)로 전환되도록 Nginx 설정을 업데이트했습니다.
 
-# 4. 배포 시스템 및 CI/CD (Deployment Pipeline)
-## 4-1. 배포 프로세스 및 권한 설계
+# 3. 배포 시스템 및 CI/CD (Deployment Pipeline)
+## 3-1. 배포 프로세스 및 권한 설계
 설계 흐름: GitHub Push → GitHub Actions 빌드 → S3에 아티팩트(.zip) 업로드 → CodeDeploy가 EC2에 배포
 
 권한 설정 (IAM):
@@ -96,7 +93,7 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 - appspec.yml: 배포 단계별(BeforeInstall, ApplicationStart 등) 실행 순서 정의.
 - deploy.sh: 프로세스 종료 및 재시작 스크립트 작성.
 
-## 4-2. 최종 배포 프로세스 (Current Workflow)
+## 3-2. 최종 배포 프로세스 (Current Workflow)
 현재는 안정적인 서비스 운영을 위해 **"Git Pull → Clean Build → 프로세스 강제 종료 → 백그라운드 실행"**의 4단계를 수행하는 스크립트 방식으로 배포하고 있습니다.
 
 배포 방식: 쉘 스크립트 및 Linux 명령어 활용
@@ -108,17 +105,17 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
 - 백그라운드 실행: `nohup java -jar ... &` 명령어로 세션이 끊겨도 서버가 유지되도록 구동.
 
 
-# 6. 트러블슈팅 (Troubleshooting & Lessons Learned)
+# 4. 트러블슈팅 (Troubleshooting & Lessons Learned)
 
 프로젝트 진행 중 발생한 주요 기술적 이슈와 그 해결 과정을 기록합니다. 단순한 에러 해결을 넘어 시스템 구조를 이해하는 계기가 되었습니다.
 
-## 6-1. CORS 설정 (Nginx & Spring Security)
+## 4-1. CORS 설정 (Nginx & Spring Security)
 
   * **문제상황:** 프론트엔드에서 API 요청 시 CORS 에러 발생. Spring Boot와 Nginx 양쪽에서 CORS를 설정하다 보니 헤더가 중복되어 `Multiple Values` 에러가 발생함.
   * **원인분석:** Nginx가 리버스 프록시로 동작하며 Access-Control-Allow-Origin 헤더를 추가하는데, Spring Security 설정에서도 동일한 헤더를 추가하고 있었음.
   * **해결:** Nginx 설정(`nginx.conf`)의 CORS 관련 헤더를 주석 처리(\#)하고, **Spring Boot(SecurityConfig)에서만 CORS를 관리**하도록 통일하여 해결.
 
-## 6-2. 좀비 프로세스와 포트 충돌 (Zombie Process)
+## 4-2. 좀비 프로세스와 포트 충돌 (Zombie Process)
 
   * **문제상황:** 배포 스크립트 실행 시 `Web server failed to start. Port 8080 was already in use` 에러가 반복됨. `kill` 명령어를 수행했음에도 포트가 비워지지 않음.
   * **원인분석:**
@@ -129,15 +126,15 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
       * `sudo kill -9 [PID]`로 **관리자 권한을 사용하여 강제 종료**.
       * 배포 스크립트에 `fuser -k 8080/tcp` 명령어를 추가하여 포트를 점유 중인 프로세스를 확실하게 정리하도록 개선.
 
-## 6-4. CI/CD 파이프라인 단절 (Missing S3 Artifact)
+## 4-3. CI/CD 파이프라인 단절 (Missing S3 Artifact)
 
   * **문제상황:** GitHub Actions는 성공(Success)하고 CodeDeploy 로그에도 오류가 없는데, EC2에 배포가 되지 않음.
 
-# 7\. 유지보수 및 모니터링 (Maintenance & Operation)
+# 5\. 유지보수 및 모니터링 (Maintenance & Operation)
 
 안정적인 서비스 운영을 위한 필수 명령어와 수동 배포 절차입니다.
 
-## 7-1. 로그 모니터링 (Logging)
+## 5-1. 로그 모니터링 (Logging)
 
   * **실시간 애플리케이션 로그 확인:**
    
@@ -149,7 +146,7 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
     `sudo tail -f /var/log/nginx/error.log`
    
 
-## 7-2. 프로세스 제어 (Process Management)
+## 5-2. 프로세스 제어 (Process Management)
 
   * **자바 프로세스 확인:**
     ps -ef | grep java
@@ -161,16 +158,16 @@ Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 �
     또는 포트 번호로 즉시 종료
     `fuser -k 8080/tcp`
 
-## 7-3. 수동 재배포 표준 절차 (Standard Procedure)
+## 5-3. 수동 재배포 표준 절차 (Standard Procedure)
 
 CI/CD 이슈 발생 시 사용하는 가장 확실한 배포 순서입니다.
 
-1.  **코드 동기화:** `git pull`
-2.  **권한 부여:** `chmod +x gradlew`
-3.  **클린 빌드:** `./gradlew clean build -x test`
-4.  **기존 종료:** `fuser -k 8080/tcp`
-5.  **서버 실행:**
+1)  **코드 동기화:** `git pull`
+2)  **권한 부여:** `chmod +x gradlew`
+3)  **클린 빌드:** `./gradlew clean build -x test`
+4)  **기존 종료:** `fuser -k 8080/tcp`
+5)  **서버 실행:**
 백그라운드 실행 및 로그 남기기
     `nohup java -jar -Dspring.profiles.active=prod build/libs/ureca-group1-backend-0.0.1-SNAPSHOT.jar &`
 
-6.  **안전한 로그아웃:** 터미널 종료 전 `exit` 명령어 사용 (세션이 끊겨도 서버 유지).
+6)  **안전한 로그아웃:** 터미널 종료 전 `exit` 명령어 사용 (세션이 끊겨도 서버 유지).
