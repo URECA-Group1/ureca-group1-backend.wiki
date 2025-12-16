@@ -52,19 +52,37 @@
 역할: Backend API (클라이언트가 데이터를 요청하는 API 서버 주소)
 
 # 3. 서버 환경 구성 (Server Environment)
-## 3-1. 필수 패키지 설치
-JDK 17 설치 (amazon-corretto-17)
+안정적인 애플리케이션 구동을 위해 OS 레벨의 필수 패키지를 설치하고, 메모리 부족 방지 및 웹 서버 보안 환경을 구축했습니다.
+## 3-1. 필수 패키지 설치 및 시스템 설정
+### 1) JDK 17 설치 (Java Development Kit)
+Spring Boot 3.x 버전 구동을 위해 Amazon Corretto 17을 설치했습니다.
+설치 패키지: java-17-amazon-corretto
+환경 변수: 시스템 전역에서 java 명령어를 사용할 수 있도록 설정.
 
-Git 설치 및 리포지토리 설정
+### 2) Git 설치 및 리포지토리 연동
+소스 코드 버전 관리를 위해 Git을 설치하고, GitHub 리포지토리와 연동하여 배포 기반을 마련했습니다.
+사용 목적: git pull을 통한 최신 코드 배포 및 버전 관리.
 
-Swap 메모리 설정 (EC2 프리티어 램 부족 방지 - OOM Killer 예방)
+### 3) Swap 메모리 설정 (안정성 확보)
+EC2 인스턴스의 물리적 RAM 부족 시, 디스크의 일부를 가상 메모리(RAM)처럼 사용하도록 Swap 파일을 생성했습니다.
+설정 크기: 2GB (물리 메모리 부족 시 OOM Killer에 의해 프로세스가 강제 종료되는 현상 방지)
+구성 파일: /swapfile 생성 및 /etc/fstab 등록을 통해 재부팅 후에도 유지되도록 설정.
 
 ## 3-2. 웹 서버(Nginx) 구축
-Nginx 설치 및 기본 명령어 (systemctl start/enable/reload)
+클라이언트의 요청을 가장 먼저 받아 백엔드로 전달하는 **웹 서버(Web Server)**이자 **리버스 프록시(Reverse Proxy)**로 Nginx를 채택했습니다.
+### 1) Nginx 설치 및 라이프사이클 관리
+설치: Amazon Linux 2023 기본 패키지 매니저(dnf) 사용.
+서비스 등록: systemctl enable nginx를 통해 서버 재부팅 시 자동 실행되도록 설정.
 
-Reverse Proxy 설정: 80/443 포트 요청을 8080(Spring Boot)으로 전달
-
-SSL/TLS 인증서 적용: Certbot(Let's Encrypt)을 이용한 HTTPS 적용
+### 2) 리버스 프록시 (Reverse Proxy) 설정
+사용자가 내부 포트(8080)를 알 필요 없이, 도메인(80, 443)으로 접속하면 Nginx가 이를 백엔드로 전달합니다.
+설정 파일: /etc/nginx/nginx.conf 또는 /etc/nginx/conf.d/default.conf
+주요 설정 내용:proxy_pass: 들어온 요청을 http://localhost:8080으로 전달.
+proxy_set_header: 클라이언트의 실제 IP(X-Forwarded-For)와 프로토콜 정보를 백엔드에 그대로 전달 (헤더 유실 방지).
+### 3) SSL/TLS 인증서 적용 (HTTPS 보안)
+Certbot과 Let's Encrypt를 사용하여 무료 SSL 인증서를 발급받고 자동 갱신을 설정했습니다.
+보안 효과: 클라이언트와 서버 간 통신 암호화 (패킷 감청 방지).
+자동 리다이렉트: http:// (80 포트)로 접속하더라도 자동으로 https:// (443 포트)로 전환되도록 Nginx 설정을 업데이트했습니다.
 
 # 4. CI/CD 자동화 (AWS CodeDeploy)
 ## 4-1. 배포 프로세스 설계
