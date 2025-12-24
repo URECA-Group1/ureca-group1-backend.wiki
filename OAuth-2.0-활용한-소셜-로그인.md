@@ -235,6 +235,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 - `OAuth2User loadUser(OAuth2UserRequest userRequest)`
     - Resource Server에서 프로바이더 별 유저 정보 받아온 후 회원 가입 및 인증객체 리턴
+    - 이후, `OAuth2SuccessHandler`로 전달됨
 
 ---
 
