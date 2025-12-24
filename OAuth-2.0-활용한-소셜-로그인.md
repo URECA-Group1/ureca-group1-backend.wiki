@@ -1,154 +1,205 @@
+# Wiki
+
 # OAuth 2.0을 활용한 구글, 카카오 소셜 로그인
 
 OAuth 2.0과 Access Token, Refresh Token을 이용해 구글, 카카오 소셜 로그인을 구현했다.
 
 기능을 구현하면서 헷갈리는 점도 많았고 작성된 코드도 정답이라고 말할 순 없지만 전체 동작 구조, 사용한 코드 및 개발하며 알게된 지식과 고민했던 점, 느낀 점 등을 적어보려 한다.
 
-# 사용한 패키지 구조
+# 📦 패키지 구조
 
-### member
+### 📁 member
 
-회원과 관련있는 코드로 구성된 패키지
+회원 도메인과 관련된 코드
 
-- controller
-    - docs
-        - MemberControllerDocs
-    - MemberController
-        - 내 로그인 정보 가져오기
-        - 로그아웃
-        - 토큰 재발급
+```sql
+member
+ ├─ controller
+ │   ├─ docs
+ │   │   └─ MemberControllerDocs
+ │   └─ MemberController
+ │       ├─ 내 로그인 정보 조회
+ │       ├─ 로그아웃
+ │       └─ 토큰 재발급
+ │
+ ├─ domain
+ │   ├─ CustomUserDetails
+ │   ├─ Member
+ │   └─ SocialType (Enum)
+ │       ├─ GOOGLE
+ │       └─ KAKAO
+ │
+ ├─ dto
+ │   └─ MemberDto
+ │
+ ├─ repository
+ │   └─ MemberRepository
+ │
+ └─ service
+     └─ MemberService
 
-- domain
-    - CustomUserDetails
-        - Spring Security & OAuth 2.0에서 인증된 사용자 (Principal)의 정보를 담는 클래스
-        - Spring Security가 인증 성공한 사용자의 정보를 `CustomUserDetails` 객체에 담아 `SecurityContextHolder`에 저장
-        - `@AuthenticationPrincipal` 을 사용해 로그인된 사용자의 정보를 꺼내쓸 수 있음
-    - Member
-    - SocialType (Enum)
-        - GOOGLE
-        - KAKAO
+```
 
-- dto
-    - MemberDto
+🔹 CustomUserDetails
 
-- repository
-    - MemberRepository
+- Spring Security & OAuth2 인증 성공 후 생성되는 Principal 객체
 
-- service
-    - MemberService
+- Spring Security가 인증 성공한 사용자 정보를 SecurityContextHolder에 저장
 
-### auth
+- @AuthenticationPrincipal을 통해 컨트롤러에서 로그인 사용자 정보 접근 가능
 
-oauth 로그인과 관련된 코드로 구성된 패키지
+---
 
-- domain
-    - Token
-        - Redis에 (회원id, 액세스 토큰, 리프레시 토큰)을 저장
-- dto
-    - GoogleResponse
-        - OAuth2Response를 구현해 구글에서 발급받은 인증코드를 토대로 유저의 정보 (이름, 이메일, 프로필 이미지 등)을 받아서 저장
-    - KakaoResponse
-        - OAuth2Response를 구현해 카카오에서 발급받은 인증코드를 토대로 유저의 정보 (이름, 이메일, 프로필 이미지 등)을 받아서 저장
-    - OAuth2Response (Interface)
-        - CustomOAuth2UserService에서 인증된 OAuth2User를 토대로 응답값을 저장
-    - TokenResDto
-        - 토큰 재발급 시 컨트롤러로 전달할 때 사용하는 Dto
-            - accessToken
-            - refreshToken
-- filter
-    - JwtTokenFilter
-        - Spring Security Filter Chain에 등록되며, 클라이언트 → 백엔드 서버로 보내는 모든 요청이 Controller에 도달하기 직전 사용됨
-        - 헤더에서 토큰 읽음 → 토큰 유효성 검증 → 유효 시 인증 객체 설정 → 다음 필터 진행
-- handler
-    - OAuth2SuccessHandler
-        - OAuth 2.0 로그인 플로우에서 인증이 최종적으로 성공한 직후에 호출됨
-        - JWT 토큰 발급 & 클라이언트에게 전달하는 인증 성공 핸들러
-        - JwtTokenFilter에서 authentication 저장되면 이 정보를 토대로 액세스 토큰, 리프레시 토큰 발급 (JwtTokenProvider를 통해) 후 Redis에 저장
-        - 액세스 토큰 (임시 쿠키), 리프레시 토큰을 쿠키에 담아서 프론트 페이지로 리다이렉트 진행
-- provider
-    - JwtTokenProvider
-        - JWT 생성 & 관리하는 유틸리티 클래스
-        - 인증된 사용자 신원 증명 & 인가 수행하는데 사용되는 액세스 토큰, 리프레시 토큰 생성
-- repository
-    - TokenRepository
-- service
-    - AuthService
-        - 로그아웃, 토큰 저장, 토큰 재발급 비즈니스 로직 수행하는 서비스 코드
-    - CustomOAuth2UserService
-        - 소셜 로그인 인증 성공 후 실제 회원가입 or 로그인 처리하는 코드
-        - loadUser()
-            - 기존에 가입된 회원 아니면 DB에 저장
-            - 이후, memberDto에 회원 정보 담아서 CustomUserDetails (OAuth2User) 리턴
-            - 이후 `OAuth2SuccessHandler`로 전달됨
+### 📁 auth
 
-### common
+OAuth 로그인 & JWT 인증 관련 코드
 
-- domain
-    - BaseTimeEntity
-- exception
-    - ApiControllerAdvice
-    - InvalidTokenException
-        - 토큰 관련 Custom Exception
-- util
-    - CookieUtil
-        - 쿠키 생성, 조회, 삭제하는 유틸리티 클랳스
+```sql
+auth
+ ├─ domain
+ │   └─ Token
+ │       └─ Redis에 (회원 ID, AccessToken, RefreshToken) 저장
+ │
+ ├─ dto
+ │   ├─ GoogleResponse
+ │   ├─ KakaoResponse
+ │   ├─ OAuth2Response (Interface)
+ │   └─ TokenResDto
+ │
+ ├─ filter
+ │   └─ JwtTokenFilter
+ │
+ ├─ handler
+ │   └─ OAuth2SuccessHandler
+ │
+ ├─ provider
+ │   └─ JwtTokenProvider
+ │
+ ├─ repository
+ │   └─ TokenRepository
+ │
+ └─ service
+     ├─ AuthService
+     └─ CustomOAuth2UserService
 
-### config
+```
 
-- SecurityConfig
-    - 스프링 시큐리티를 위한 config 파일
+---
 
-# 전체 구조
+### 📁 common
 
-### 소셜 인증 및 인가 코드 획득 (클라이언트 → 서버)
+공통 유틸 및 예외 처리
+
+```sql
+common
+ ├─ domain
+ │   └─ BaseTimeEntity
+ │
+ ├─ exception
+ │   ├─ ApiControllerAdvice
+ │   └─ InvalidTokenException
+ │
+ └─ util
+     └─ CookieUtil
+
+```
+---
+
+### 📁 config
+Spring Security 설정
+
+```sql
+config
+ └─ SecurityConfig
+
+```
+
+---
+
+
+# 🔄 전체 구조
+인가 코드 발급 → 사용자 처리 → JWT 발급 → API 인증의 흐름으로 동작함
+
+### 1️⃣ 소셜 인증 및 인가 코드 획득 (클라이언트 → 서버)
 
 1. **인증 시작**
 - 프론트엔드에서 구글 / 카카오 로그인 버튼 클릭
 - 백엔드 소셜 로그인 엔드포인트로 접근
 
-1. **코드 발급 (SecurityConfig)**
-- FilterChain 적용
-- Spring Security가 구글 / 카카오로부터 인가 코드를 redirect-uri로 전달 받음
+2. **코드 발급 (SecurityConfig)**
+- Spring Security FilterChain 적용
+- Spring Security가 구글 / 카카오 인가 서버로 리다이렉트
+- 인증 성공 후, 인가 서버가 Authorization Code를 redirect-uri로 전달
 
-### 사용자 처리 및 JWT 토큰 생성 (백엔드)
+---
+
+### 2️⃣ 사용자 처리 및 JWT 토큰 생성 (백엔드)
 
 1. **사용자 정보 로드 & 인증 객체 생성 (CustomOAuth2UserService)**
 - 발급 받은 인가 코드를 이용해 구글 / 카카오로부터 사용자 정보 가져옴
 - DB에 이미 가입된 회원인지 조회 후 회원 가입 진행
 - 인증 객체 (CustomUserDetails) 생성
 
-1. **성공 핸들러 호출 (OAuth2SuccessHandler) & JwtToken 발급**
-- 인증 객체 (CustomUserDetails)를 받아 AccessToken, RefreshToken 생성
+---
+
+2. **로그인 성공 핸들러 호출 (OAuth2SuccessHandler) & JwtToken 발급**
+- 인증 객체 (CustomUserDetails) 전달 받음
+- JWT 토큰 생성
+  - AccessToken
+  - RefreshToken
 - Redis에 (회원 ID, AccessToken, RefreshToken) 저장
 
-### 토큰 전달 및 리다이렉트 (서버 → 클라이언트)
+---
+
+### 3️⃣ 토큰 전달 및 리다이렉트 (서버 → 클라이언트)
 
 1. **AccessToken & RefreshToken 전달 (OAuth2SuccessHandler)**
 - AccessToken (쿠키)
 - RefreshToken (쿠키)
 - 에 담아서 sendRedirect()로 프론트엔드 URL로 리다이렉트
 
-1. **클라이언트 저장**
+---
+
+2. **클라이언트 저장**
 - 프론트 JS에서 쿠키에서 AccessToken 읽어 LocalStorage 저장
 
-### 로그인 완료 후 API 접근 (JWT 인증 과정)
+---
+
+### 4️⃣ 로그인 완료 후 API 접근 (JWT 인증 과정)
 
 로그인 완료 후, 클라이언트가 AP를 요청할 때마다 발생하는 과정
 
 1. **요청 발송 (프론트)**
-- 클라이언트가 Local Storage의 AccessToken을 Authorization 헤더에 담아 API 요청 (RefreshToken은 HttpOnly 쿠키로 자동 전송)
+- 클라이언트가 Local Storage의 AccessToken을 Authorization 헤더에 담아 API 요청
+- RefreshToken은 HttpOnly 쿠키로 자동 전송
 
-1. **필터 작동 (JwtTokenFilter)**
+---
+
+2. **필터 작동 (JwtTokenFilter)**
 - SecurityConfig에 등록된 JwtTokenFilter 가장 먼저 거침
 
-1. **토큰 추출 및 검증 (JwtTokenFilter & JwtTokenProvider)**
+---
+
+3. **토큰 추출 및 검증 (JwtTokenFilter & JwtTokenProvider)**
 - JwtTokenFilter에서 JwtTokenProvider를 사용해 헤더에서 토큰 추출 & 토큰 검증
 
-1. **인증 객체 설정  (JwtTokenFilter & JwtTokenProvider)**
+---
+
+4. **인증 객체 설정  (JwtTokenFilter & JwtTokenProvider)**
 - JwtTokenFilter에서 JwtTokenProvider 사용해 인증 객체 생성 & SecurityContextHolder에 설정
 
-1. **API 접근 (@AuthenticationPrincipal CustomUserDetails user)**
+---
+
+5. **API 접근 (@AuthenticationPrincipal CustomUserDetails user)**
+
+
+``` java
+@AuthenticationPrincipal CustomUserDetails user
+```
+
 - 컨트롤러는 SecurityContext의 인증 정보 사용해 다른 로직 수행
+
+---
 
 # 주요 코드 설명
 
@@ -243,6 +294,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 토큰 관련 CustomException
 
 - K6테스트할 때 CustomException 발생시켜 리턴 코드 확인하기 위해 추가
+
 
 # 고민했던 점
 
