@@ -40,14 +40,6 @@ member
 
 ```
 
-🔹 CustomUserDetails
-
-- Spring Security & OAuth2 인증 성공 후 생성되는 Principal 객체
-
-- Spring Security가 인증 성공한 사용자 정보를 SecurityContextHolder에 저장
-
-- @AuthenticationPrincipal을 통해 컨트롤러에서 로그인 사용자 정보 접근 가능
-
 ---
 
 ### 📁 auth
@@ -203,7 +195,7 @@ config
 
 # 주요 코드 설명
 
-### SecurityConfig
+### 🔹 SecurityConfig
 
 Spring Security를 위한 Config 파일
 
@@ -212,16 +204,17 @@ Spring Security를 위한 Config 파일
 
 ---
 
-### JwtTokenFilter
+### 🔹 JwtTokenFilter
 
 Spring Security Filter Chain에 등록되며, 클라이언트 → 백엔드 서버로 보내는 모든 요청이 Controller에 도달하기 직전 사용됨
+헤더에서 토큰 읽음 → 토큰 유효성 검증 → 유효 시 인증 객체 설정 → 다음 필터 진행
 
 - `doFilterInternal()`
 - `setAuthentication(String jwtToken)`
 
 ---
 
-### JwtTokenProvider
+### 🔹 JwtTokenProvider
 
 JWT 생성 & 관리하는 유틸리티 클래스
 
@@ -236,7 +229,7 @@ JWT 생성 & 관리하는 유틸리티 클래스
 
 ---
 
-### CustomOAuth2UserService
+### 🔹 CustomOAuth2UserService
 
 SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서비스
 
@@ -245,7 +238,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 ---
 
-### CustomUserDetails
+### 🔹 CustomUserDetails
 
 로그인된 사용자의 정보 저장
 
@@ -253,13 +246,13 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 ---
 
-### OAuth2Response
+### 🔹 OAuth2Response
 
 로그인 응답값 공통 인터페이스 ⇒ `GoogleResponse`, `KakaoResponse`에서 구현해서 사용
 
 ---
 
-### Oauth2SuccessHandler
+### 🔹 Oauth2SuccessHandler
 
 로그인 성공적으로 끝난 후 호출되는 Handler
 
@@ -269,7 +262,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 ---
 
-### CookieUtil
+### 🔹 CookieUtil
 
 쿠키 관련 Util 클래스
 
@@ -279,7 +272,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 ---
 
-### AuthService
+### 🔹 AuthService
 
 로그아웃, 토큰 저장, 토큰 재발급 비즈니스 로직
 
@@ -289,7 +282,7 @@ SecurityConfig에서 로그인 성공 이후 사용자 정보 가져오는 서�
 
 ---
 
-### InvalidTokenException
+### 🔹 InvalidTokenException
 
 토큰 관련 CustomException
 
